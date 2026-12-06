@@ -1,0 +1,488 @@
+--!strict
+-- PUFFHUB // Steal an Egg: Single "STEAL" Toggle UI + Rarest Egg Priority + Teleport -> Steal -> Teleport Back.
+
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+
+local DISCORD_INVITE = "https://discord.gg/qaXwwMSMka"
+
+local envTable: { [string]: any } = if typeof(getgenv) == "function" then getgenv() else _G
+
+if typeof(envTable.PuffHubEggUnload) == "function" then
+    pcall(envTable.PuffHubEggUnload)
+end
+
+local function getGuiParent(): Instance
+    local ok, cg = pcall(function()
+        return CoreGui
+    end)
+    if ok and cg ~= nil then
+        local testOk = pcall(function()
+            local f = Instance.new("Folder")
+            f.Parent = cg
+            f:Destroy()
+        end)
+        if testOk then
+            return cg
+        end
+    end
+    local lp = Players.LocalPlayer
+    if lp ~= nil then
+        return lp:WaitForChild("PlayerGui")
+    end
+    return Workspace
+end
+
+local localPlayer = Players.LocalPlayer
+while localPlayer == nil do
+    Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+    localPlayer = Players.LocalPlayer
+    task.wait()
+end
+
+local State = {
+    MenuOpen = true,
+    StealEnabled = false,
+    CycleDelaySec = 0.45,       -- Uncalibrated default between steal cycles.
+    GrabHoldWaitSec = 0.12,     -- Uncalibrated default pause at egg before teleporting back.
+    MenuToggleKey = Enum.KeyCode.RightShift,
+}
+
+envTable.PuffHubEggState = State
+
+-- Minimal UI: Draggable PUFF Bubble + Panel with ONLY the "STEAL" Toggle Button
+local guiParent = getGuiParent()
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "PuffHubStealOnlyGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 999999
+screenGui.Parent = guiParent
+
+local bubbleBtn = Instance.new("TextButton")
+bubbleBtn.Name = "PuffBubble"
+bubbleBtn.Size = UDim2.fromOffset(70, 70)
+bubbleBtn.Position = UDim2.fromOffset(18, 22)
+bubbleBtn.BackgroundColor3 = Color3.fromRGB(10, 25, 56)
+bubbleBtn.BackgroundTransparency = 0.22
+bubbleBtn.TextColor3 = Color3.fromRGB(244, 250, 255)
+bubbleBtn.Text = "PUFF\nSTEAL"
+bubbleBtn.Font = Enum.Font.GothamBold
+bubbleBtn.TextSize = 13
+bubbleBtn.AutoButtonColor = true
+bubbleBtn.Active = true
+bubbleBtn.Parent = screenGui
+
+local bubbleCorner = Instance.new("UICorner")
+bubbleCorner.CornerRadius = UDim.new(1, 0)
+bubbleCorner.Parent = bubbleBtn
+
+local bubbleStroke = Instance.new("UIStroke")
+bubbleStroke.Color = Color3.fromRGB(96, 188, 255)
+bubbleStroke.Thickness = 2.5
+bubbleStroke.Parent = bubbleBtn
+
+local panelFrame = Instance.new("Frame")
+panelFrame.Name = "PuffStealOnlyPanel"
+panelFrame.Size = UDim2.fromOffset(292, 168)
+panelFrame.Position = UDim2.fromOffset(18, 102)
+panelFrame.BackgroundColor3 = Color3.fromRGB(8, 18, 40)
+panelFrame.BackgroundTransparency = 0.30
+panelFrame.BorderSizePixel = 0
+panelFrame.Active = true
+panelFrame.Visible = State.MenuOpen
+panelFrame.Parent = screenGui
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 10)
+panelCorner.Parent = panelFrame
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Color3.fromRGB(82, 168, 255)
+panelStroke.Thickness = 1.8
+panelStroke.Parent = panelFrame
+
+local headerFrame = Instance.new("Frame")
+headerFrame.Size = UDim2.new(1, 0, 0, 46)
+headerFrame.BackgroundColor3 = Color3.fromRGB(14, 34, 74)
+headerFrame.BackgroundTransparency = 0.22
+headerFrame.BorderSizePixel = 0
+headerFrame.Active = true
+headerFrame.Parent = panelFrame
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 10)
+headerCorner.Parent = headerFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -52, 0, 20)
+titleLabel.Position = UDim2.fromOffset(12, 4)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "PUFFHUB // STEAL AN EGG"
+titleLabel.TextColor3 = Color3.fromRGB(245, 251, 255)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 14
+titleLabel.Parent = headerFrame
+
+local discordLabel = Instance.new("TextLabel")
+discordLabel.Size = UDim2.new(1, -52, 0, 16)
+discordLabel.Position = UDim2.fromOffset(12, 25)
+discordLabel.BackgroundTransparency = 1
+discordLabel.Text = DISCORD_INVITE
+discordLabel.TextColor3 = Color3.fromRGB(132, 210, 255)
+discordLabel.TextXAlignment = Enum.TextXAlignment.Left
+discordLabel.Font = Enum.Font.Gotham
+discordLabel.TextSize = 11
+discordLabel.Parent = headerFrame
+
+local closeXBtn = Instance.new("TextButton")
+closeXBtn.Size = UDim2.fromOffset(30, 24)
+closeXBtn.Position = UDim2.new(1, -38, 0, 6)
+closeXBtn.BackgroundColor3 = Color3.fromRGB(36, 76, 148)
+closeXBtn.BackgroundTransparency = 0.15
+closeXBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeXBtn.Text = "X"
+closeXBtn.Font = Enum.Font.GothamBold
+closeXBtn.TextSize = 13
+closeXBtn.Parent = headerFrame
+
+local closeXCorner = Instance.new("UICorner")
+closeXCorner.CornerRadius = UDim.new(0, 6)
+closeXCorner.Parent = closeXBtn
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -24, 0, 34)
+statusLabel.Position = UDim2.fromOffset(12, 54)
+statusLabel.BackgroundTransparency = 1
+statusLabel.TextColor3 = Color3.fromRGB(214, 234, 255)
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Font = Enum.Font.GothamMedium
+statusLabel.TextSize = 12
+statusLabel.Text = "Target: None"
+statusLabel.Parent = panelFrame
+
+-- ONLY Toggle Button on the UI: "STEAL"
+local stealToggleBtn = Instance.new("TextButton")
+stealToggleBtn.Name = "StealToggleButton"
+stealToggleBtn.Size = UDim2.new(1, -24, 0, 56)
+stealToggleBtn.Position = UDim2.fromOffset(12, 96)
+stealToggleBtn.BackgroundColor3 = Color3.fromRGB(16, 32, 64)
+stealToggleBtn.BackgroundTransparency = 0.12
+stealToggleBtn.TextColor3 = Color3.fromRGB(245, 251, 255)
+stealToggleBtn.Text = "STEAL: OFF"
+stealToggleBtn.Font = Enum.Font.GothamBold
+stealToggleBtn.TextSize = 18
+stealToggleBtn.AutoButtonColor = true
+stealToggleBtn.Parent = panelFrame
+
+local stealCorner = Instance.new("UICorner")
+stealCorner.CornerRadius = UDim.new(0, 8)
+stealCorner.Parent = stealToggleBtn
+
+local stealStroke = Instance.new("UIStroke")
+stealStroke.Color = Color3.fromRGB(96, 188, 255)
+stealStroke.Thickness = 1.8
+stealStroke.Parent = stealToggleBtn
+
+local targetSummary = "None"
+
+local function refreshGui()
+    panelFrame.Visible = State.MenuOpen
+    stealToggleBtn.Text = if State.StealEnabled then "STEAL: ON" else "STEAL: OFF"
+    stealToggleBtn.BackgroundColor3 = if State.StealEnabled
+        then Color3.fromRGB(26, 92, 192)
+        else Color3.fromRGB(16, 32, 64)
+    stealStroke.Color = if State.StealEnabled
+        then Color3.fromRGB(124, 214, 255)
+        else Color3.fromRGB(68, 114, 178)
+    bubbleStroke.Color = if State.StealEnabled
+        then Color3.fromRGB(72, 232, 140)
+        else Color3.fromRGB(96, 188, 255)
+    statusLabel.Text = "Target: " .. targetSummary
+end
+
+local function setMenuOpen(open: boolean)
+    State.MenuOpen = open
+    refreshGui()
+end
+
+closeXBtn.MouseButton1Click:Connect(function()
+    setMenuOpen(false)
+end)
+
+stealToggleBtn.MouseButton1Click:Connect(function()
+    State.StealEnabled = not State.StealEnabled
+    refreshGui()
+end)
+
+-- Bubble drag + tap toggle
+local bDrag = false
+local bMoved = false
+local bStart = Vector2.zero
+local bOrig = bubbleBtn.Position
+
+bubbleBtn.InputBegan:Connect(function(input: InputObject)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        bDrag = true
+        bMoved = false
+        bStart = Vector2.new(input.Position.X, input.Position.Y)
+        bOrig = bubbleBtn.Position
+    end
+end)
+
+bubbleBtn.InputChanged:Connect(function(input: InputObject)
+    if bDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = Vector2.new(input.Position.X, input.Position.Y) - bStart
+        if d.Magnitude >= 5.0 then
+            bMoved = true
+        end
+        if bMoved then
+            bubbleBtn.Position = UDim2.fromOffset(bOrig.X.Offset + d.X, bOrig.Y.Offset + d.Y)
+        end
+    end
+end)
+
+bubbleBtn.InputEnded:Connect(function(input: InputObject)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if bDrag and not bMoved then
+            setMenuOpen(not State.MenuOpen)
+        end
+        bDrag = false
+        bMoved = false
+    end
+end)
+
+-- Header drag
+local pDrag = false
+local pStart = Vector2.zero
+local pOrig = panelFrame.Position
+
+headerFrame.InputBegan:Connect(function(input: InputObject)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        pDrag = true
+        pStart = Vector2.new(input.Position.X, input.Position.Y)
+        pOrig = panelFrame.Position
+    end
+end)
+
+headerFrame.InputChanged:Connect(function(input: InputObject)
+    if pDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = Vector2.new(input.Position.X, input.Position.Y) - pStart
+        panelFrame.Position = UDim2.fromOffset(pOrig.X.Offset + d.X, pOrig.Y.Offset + d.Y)
+    end
+end)
+
+headerFrame.InputEnded:Connect(function(input: InputObject)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        pDrag = false
+    end
+end)
+
+refreshGui()
+
+type EggCandidate = {
+    Name: string,
+    RarityScore: number,
+    Position: Vector3,
+    Prompt: ProximityPrompt?,
+}
+
+-- Rarest to common order:
+-- divine > enternal (eternal) > secret > cosmic > mythic > legendary > uncommon > common
+local RARITY_WEIGHTS: { { string } } = {
+    { "divine", "1000" },
+    { "enternal", "900" },
+    { "eternal", "900" },
+    { "secret", "800" },
+    { "cosmic", "700" },
+    { "mythic", "600" },
+    { "legendary", "500" },
+    { "uncommon", "300" },
+    { "common", "100" },
+}
+
+local function computeRarityScore(text: string, inst: Instance?): number
+    local lower = string.lower(text)
+    local score = 100
+    for _, pair in ipairs(RARITY_WEIGHTS) do
+        if string.find(lower, pair[1], 1, true) ~= nil then
+            score = math.max(score, tonumber(pair[2]) or 100)
+        end
+    end
+    if inst ~= nil then
+        for _, attrName in ipairs({ "Rarity", "Tier", "EggRarity", "Value" }) do
+            local val = inst:GetAttribute(attrName)
+            if typeof(val) == "string" then
+                local vLow = string.lower(val)
+                for _, pair in ipairs(RARITY_WEIGHTS) do
+                    if string.find(vLow, pair[1], 1, true) ~= nil then
+                        score = math.max(score, tonumber(pair[2]) or 100)
+                    end
+                end
+            end
+        end
+    end
+    return score
+end
+
+local function isEggText(s: string): boolean
+    return string.find(string.lower(s), "egg", 1, true) ~= nil
+end
+
+local function scanRarestEgg(myPos: Vector3): EggCandidate?
+    local best: EggCandidate? = nil
+    local bestRank = -math.huge
+    local scanned = 0
+
+    for _, desc in ipairs(Workspace:GetDescendants()) do
+        scanned += 1
+        if scanned > 2000 then
+            break
+        end
+
+        if desc:IsA("ProximityPrompt") and desc.Enabled then
+            local parent = desc.Parent
+            local pos: Vector3? = nil
+            local label = desc.ObjectText
+            if label == "" then
+                label = desc.ActionText
+            end
+            if parent ~= nil and parent:IsA("BasePart") then
+                pos = parent.Position
+                if label == "" then
+                    label = parent.Name
+                end
+            elseif parent ~= nil and parent:IsA("Model") and parent.PrimaryPart ~= nil then
+                pos = parent.PrimaryPart.Position
+                if label == "" then
+                    label = parent.Name
+                end
+            end
+
+            local fullName = label .. " " .. (if parent ~= nil then parent.Name else "")
+            if pos ~= nil and isEggText(fullName) then
+                local rar = computeRarityScore(fullName, parent)
+                local dist = (pos - myPos).Magnitude
+                local rank = rar * 1000.0 - dist
+                if rank > bestRank then
+                    bestRank = rank
+                    best = {
+                        Name = if label ~= "" then label else (if parent ~= nil then parent.Name else "Egg"),
+                        RarityScore = rar,
+                        Position = pos,
+                        Prompt = desc,
+                    }
+                end
+            end
+        elseif desc:IsA("BasePart") and isEggText(desc.Name) then
+            local rar = computeRarityScore(desc.Name, desc)
+            local dist = (desc.Position - myPos).Magnitude
+            local rank = rar * 1000.0 - dist
+            if rank > bestRank then
+                bestRank = rank
+                best = {
+                    Name = desc.Name,
+                    RarityScore = rar,
+                    Position = desc.Position,
+                    Prompt = nil,
+                }
+            end
+        end
+    end
+
+    return best
+end
+
+local function teleportToCFrame(char: Model, targetCf: CFrame)
+    local pivoted = pcall(function()
+        char:PivotTo(targetCf)
+    end)
+    if not pivoted then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root ~= nil and root:IsA("BasePart") then
+            root.CFrame = targetCf
+        end
+    end
+end
+
+local function triggerPrompt(prompt: ProximityPrompt)
+    local fn: any = if typeof(fireproximityprompt) == "function" then fireproximityprompt else nil
+    if fn ~= nil then
+        pcall(function()
+            prompt.HoldDuration = 0
+            fn(prompt)
+        end)
+    else
+        pcall(function()
+            prompt:InputHoldBegin()
+            task.wait(0.05)
+            prompt:InputHoldEnd()
+        end)
+    end
+end
+
+local running = true
+local keyConn = UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+    if not gameProcessed and input.KeyCode == State.MenuToggleKey then
+        setMenuOpen(not State.MenuOpen)
+    end
+end)
+
+envTable.PuffHubEggUnload = function()
+    running = false
+    if keyConn.Connected then
+        keyConn:Disconnect()
+    end
+    pcall(function()
+        screenGui:Destroy()
+    end)
+end
+
+-- Background Teleport -> Steal -> Teleport Back worker loop
+task.spawn(function()
+    while running do
+        local char = localPlayer.Character
+        local root = if char ~= nil then char:FindFirstChild("HumanoidRootPart") else nil
+
+        if char ~= nil and root ~= nil and root:IsA("BasePart") then
+            local target = scanRarestEgg(root.Position)
+            targetSummary = if target ~= nil
+                then string.format("%s [%d]", target.Name, target.RarityScore)
+                else "None"
+            refreshGui()
+
+            if State.StealEnabled and target ~= nil then
+                -- 1. Save return CFrame right before teleporting
+                local returnCf = root.CFrame
+                -- 2. Teleport to rarest egg
+                teleportToCFrame(char, CFrame.new(target.Position + Vector3.new(0, 2.5, 0)))
+                task.wait(0.05)
+                -- 3. Trigger egg steal prompt
+                if target.Prompt ~= nil then
+                    triggerPrompt(target.Prompt)
+                end
+                task.wait(State.GrabHoldWaitSec)
+                -- 4. Teleport back to original spot
+                if char.Parent ~= nil then
+                    teleportToCFrame(char, returnCf)
+                end
+                task.wait(State.CycleDelaySec)
+            else
+                task.wait(0.20)
+            end
+        else
+            targetSummary = "None"
+            refreshGui()
+            task.wait(0.25)
+        end
+    end
+end)
