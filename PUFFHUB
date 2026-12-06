@@ -1,11 +1,12 @@
 --!strict
--- PUFFHUB // Steal an Egg: Smooth Low-Lag Rarest Egg Auto-Steal + Safe Teleport/Grab/Return + God & Anti-KB.
+-- PUFFHUB // Steal an Egg: Rarest Egg Priority + Teleport to Egg -> Grab -> Fast Tween to SAFE ZONE + God & Anti-KB.
 
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
@@ -50,8 +51,9 @@ local State = {
     StealEnabled = false,
     GodmodeEnabled = true,
     AntiKnockbackEnabled = true,
-    CycleDelaySec = 0.65,
-    GrabHoldWaitSec = 0.25,
+    FastTweenTimeSec = 0.18,      -- Fast tween duration into SAFE ZONE (uncalibrated default).
+    GrabHoldWaitSec = 0.25,       -- Pause at egg while triggering grab (uncalibrated default).
+    CycleDelaySec = 0.45,         -- Delay between cycles (uncalibrated default).
     MenuToggleKey = Enum.KeyCode.RightShift,
 }
 
@@ -99,7 +101,7 @@ local function setCharacterCollision(char: Model, enabled: boolean)
     end
 end
 
--- UI: Draggable PUFF Bubble + Single "STEAL" Toggle Button (Clean Spacing)
+-- UI: Draggable PUFF Bubble + Single "STEAL" Toggle Button
 local guiParent = getGuiParent()
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "PuffHubStealOnlyGui"
@@ -211,7 +213,7 @@ statusLabel.TextYAlignment = Enum.TextYAlignment.Top
 statusLabel.TextWrapped = true
 statusLabel.Font = Enum.Font.GothamMedium
 statusLabel.TextSize = 12
-statusLabel.Text = "Rarest: None | READY"
+statusLabel.Text = "Rarest: None\nStatus: READY"
 statusLabel.Parent = panelFrame
 
 local stealToggleBtn = Instance.new("TextButton")
@@ -359,8 +361,8 @@ local RARITY_TIERS: { { string } } = {
 }
 
 local BLOCKED_WORDS: { string } = {
-    "wall", "ocean", "safe", "zone", "shop", "index", "sign", "arrow",
-    "fence", "floor", "baseplate", "barrier", "door", "bridge", "spawn",
+    "wall", "ocean", "shop", "index", "sign", "arrow",
+    "fence", "floor", "baseplate", "barrier", "door", "bridge",
     "plot", "pad", "pedestal", "button", "unlock", "event", "wrath", "krampus"
 }
 
@@ -382,6 +384,25 @@ local function matchRarityFromText(text: string): (number, string?)
         end
     end
     return 0, nil
+end
+
+local function findSafeZonePosition(fallbackPos: Vector3): Vector3
+    for _, child in ipairs(Workspace:GetChildren()) do
+        local low = string.lower(child.Name)
+        if string.find(low, "safe", 1, true) ~= nil then
+            if child:IsA("BasePart") then
+                return child.Position + Vector3.new(0, 3.0, 0)
+            elseif child:IsA("Model") then
+                local ok, cf = pcall(function()
+                    return child:GetPivot()
+                end)
+                if ok then
+                    return cf.Position + Vector3.new(0, 3.0, 0)
+                end
+            end
+        end
+    end
+    return fallbackPos
 end
 
 local function inspectEggNode(inst: Instance, myPos: Vector3): EggCandidate?
@@ -432,7 +453,6 @@ local function inspectEggNode(inst: Instance, myPos: Vector3): EggCandidate?
         end
     end
 
-    -- Skip walls, zones, shops, signs, and event props
     if isBlockedStructure(combined) then
         return nil
     end
@@ -526,6 +546,14 @@ local function teleportPlayer(char: Model, cf: CFrame)
     end
 end
 
+local function fastTweenRootTo(root: BasePart, goalCf: CFrame, durationSec: number)
+    local dur = math.max(0.05, durationSec)
+    local info = TweenInfo.new(dur, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+    local tween = TweenService:Create(root, info, { CFrame = goalCf })
+    tween:Play()
+    tween.Completed:Wait()
+end
+
 local function triggerEggGrab(char: Model, target: EggCandidate)
     if target.Prompt ~= nil then
         pcall(function()
@@ -614,7 +642,7 @@ task.spawn(function()
     end
 end)
 
--- Rarest Egg Scan -> Teleport -> Grab -> Teleport Back Loop
+-- Rarest Egg Scan -> Teleport to Egg -> Grab -> Fast Tween to SAFE ZONE Loop
 task.spawn(function()
     while running do
         local char = localPlayer.Character
@@ -630,7 +658,7 @@ task.spawn(function()
                 actionSummary = "TELEPORTING"
                 refreshGui()
 
-                local returnCf = root.CFrame
+                local safeZonePos = findSafeZonePosition(root.Position)
                 local stealCf = computeOpenAirTeleportCFrame(rarest.Position, char)
 
                 setCharacterCollision(char, false)
@@ -642,11 +670,10 @@ task.spawn(function()
                 triggerEggGrab(char, rarest)
                 task.wait(State.GrabHoldWaitSec)
 
-                actionSummary = "RETURNING"
+                actionSummary = "TWEEN SAFE ZONE"
                 refreshGui()
                 if char.Parent ~= nil then
-                    teleportPlayer(char, returnCf)
-                    task.wait(0.04)
+                    fastTweenRootTo(root, CFrame.new(safeZonePos), State.FastTweenTimeSec)
                     setCharacterCollision(char, true)
                 end
 
