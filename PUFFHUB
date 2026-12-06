@@ -1,5 +1,5 @@
 --!strict
--- PUFFHUB // Steal an Egg: Execution Loader + Single "STEAL" Toggle UI + True Rarest Egg Scan + Real Grab & Return.
+-- PUFFHUB // Steal an Egg: Clean Single "STEAL" Toggle UI + Rarest Priority + Wall-Safe Teleport/Steal/Return + God/Anti-KB.
 
 if not game:IsLoaded() then
     game.Loaded:Wait()
@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
 
 local DISCORD_INVITE = "https://discord.gg/qaXwwMSMka"
-
 local envTable: { [string]: any } = if typeof(getgenv) == "function" then getgenv() else _G
 
 if typeof(envTable.PuffHubEggUnload) == "function" then
@@ -25,9 +24,9 @@ local function getGuiParent(): Instance
     end)
     if ok and cg ~= nil then
         local testOk = pcall(function()
-            local f = Instance.new("Folder")
-            f.Parent = cg
-            f:Destroy()
+            local folder = Instance.new("Folder")
+            folder.Parent = cg
+            folder:Destroy()
         end)
         if testOk then
             return cg
@@ -40,115 +39,6 @@ local function getGuiParent(): Instance
     return Workspace
 end
 
-local guiParent = getGuiParent()
-
--- Execution Loading Screen (ScreenGui so it renders cleanly across executors)
-local loaderGui = Instance.new("ScreenGui")
-loaderGui.Name = "PuffHubEggLoaderGui"
-loaderGui.ResetOnSpawn = false
-loaderGui.IgnoreGuiInset = true
-loaderGui.DisplayOrder = 1000000
-loaderGui.Parent = guiParent
-
-local loaderBackdrop = Instance.new("Frame")
-loaderBackdrop.Size = UDim2.fromScale(1, 1)
-loaderBackdrop.BackgroundColor3 = Color3.fromRGB(4, 10, 24)
-loaderBackdrop.BackgroundTransparency = 0.25
-loaderBackdrop.BorderSizePixel = 0
-loaderBackdrop.Parent = loaderGui
-
-local loaderCard = Instance.new("Frame")
-loaderCard.Size = UDim2.fromOffset(384, 152)
-loaderCard.Position = UDim2.new(0.5, -192, 0.5, -76)
-loaderCard.BackgroundColor3 = Color3.fromRGB(9, 22, 50)
-loaderCard.BackgroundTransparency = 0.05
-loaderCard.BorderSizePixel = 0
-loaderCard.Parent = loaderGui
-
-local loaderCorner = Instance.new("UICorner")
-loaderCorner.CornerRadius = UDim.new(0, 12)
-loaderCorner.Parent = loaderCard
-
-local loaderStroke = Instance.new("UIStroke")
-loaderStroke.Color = Color3.fromRGB(96, 192, 255)
-loaderStroke.Thickness = 2
-loaderStroke.Parent = loaderCard
-
-local loaderTitle = Instance.new("TextLabel")
-loaderTitle.Size = UDim2.new(1, -24, 0, 26)
-loaderTitle.Position = UDim2.fromOffset(12, 12)
-loaderTitle.BackgroundTransparency = 1
-loaderTitle.Text = "PUFFHUB // STEAL AN EGG"
-loaderTitle.TextColor3 = Color3.fromRGB(246, 251, 255)
-loaderTitle.Font = Enum.Font.GothamBold
-loaderTitle.TextSize = 18
-loaderTitle.Parent = loaderCard
-
-local loaderDiscord = Instance.new("TextLabel")
-loaderDiscord.Size = UDim2.new(1, -24, 0, 18)
-loaderDiscord.Position = UDim2.fromOffset(12, 38)
-loaderDiscord.BackgroundTransparency = 1
-loaderDiscord.Text = DISCORD_INVITE
-loaderDiscord.TextColor3 = Color3.fromRGB(132, 210, 255)
-loaderDiscord.Font = Enum.Font.Gotham
-loaderDiscord.TextSize = 12
-loaderDiscord.Parent = loaderCard
-
-local loaderStatus = Instance.new("TextLabel")
-loaderStatus.Size = UDim2.new(1, -24, 0, 20)
-loaderStatus.Position = UDim2.fromOffset(12, 62)
-loaderStatus.BackgroundTransparency = 1
-loaderStatus.Text = "Initializing..."
-loaderStatus.TextColor3 = Color3.fromRGB(218, 238, 255)
-loaderStatus.Font = Enum.Font.GothamMedium
-loaderStatus.TextSize = 13
-loaderStatus.Parent = loaderCard
-
-local barTrack = Instance.new("Frame")
-barTrack.Size = UDim2.new(1, -40, 0, 16)
-barTrack.Position = UDim2.fromOffset(20, 92)
-barTrack.BackgroundColor3 = Color3.fromRGB(15, 34, 70)
-barTrack.BorderSizePixel = 0
-barTrack.Parent = loaderCard
-
-local barTrackCorner = Instance.new("UICorner")
-barTrackCorner.CornerRadius = UDim.new(1, 0)
-barTrackCorner.Parent = barTrack
-
-local barFill = Instance.new("Frame")
-barFill.Size = UDim2.new(0.05, 0, 1, 0)
-barFill.BackgroundColor3 = Color3.fromRGB(88, 192, 255)
-barFill.BorderSizePixel = 0
-barFill.Parent = barTrack
-
-local barFillCorner = Instance.new("UICorner")
-barFillCorner.CornerRadius = UDim.new(1, 0)
-barFillCorner.Parent = barFill
-
-local loaderPct = Instance.new("TextLabel")
-loaderPct.Size = UDim2.new(1, -24, 0, 20)
-loaderPct.Position = UDim2.fromOffset(12, 116)
-loaderPct.BackgroundTransparency = 1
-loaderPct.Text = "0%"
-loaderPct.TextColor3 = Color3.fromRGB(120, 226, 255)
-loaderPct.Font = Enum.Font.GothamBold
-loaderPct.TextSize = 13
-loaderPct.Parent = loaderCard
-
-local function setLoaderProgress(pct01: number, msg: string)
-    local c = math.clamp(pct01, 0.0, 1.0)
-    barFill.Size = UDim2.new(c, 0, 1, 0)
-    loaderStatus.Text = msg
-    loaderPct.Text = string.format("%d%%", math.floor(c * 100 + 0.5))
-end
-
-local function destroyLoader()
-    pcall(function()
-        loaderGui:Destroy()
-    end)
-end
-
-setLoaderProgress(0.25, "Waiting for LocalPlayer...")
 local localPlayer = Players.LocalPlayer
 while localPlayer == nil do
     Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
@@ -156,23 +46,67 @@ while localPlayer == nil do
     task.wait()
 end
 
-setLoaderProgress(0.65, "Scanning Egg Rarity Table...")
-task.wait(0.10)
-setLoaderProgress(1.00, "PUFFHUB Ready")
-task.wait(0.12)
-destroyLoader()
-
 local State = {
     MenuOpen = true,
     StealEnabled = false,
-    CycleDelaySec = 0.50,       -- Uncalibrated default between steal cycles.
-    GrabHoldWaitSec = 0.25,     -- Uncalibrated default pause at egg to complete grab before return.
+    GodmodeEnabled = true,
+    AntiKnockbackEnabled = true,
+    CycleDelaySec = 0.55,
+    GrabHoldWaitSec = 0.22,
     MenuToggleKey = Enum.KeyCode.RightShift,
 }
 
 envTable.PuffHubEggState = State
 
--- Minimal UI: Draggable PUFF Bubble + Panel with ONLY the "STEAL" Toggle Button
+local function applyCharacterProtection(char: Model)
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum ~= nil then
+        pcall(function()
+            if State.GodmodeEnabled then
+                if hum.MaxHealth > 0 and hum.Health < hum.MaxHealth then
+                    hum.Health = hum.MaxHealth
+                end
+                hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+                hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+                hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+            end
+            if State.AntiKnockbackEnabled then
+                hum:SetStateEnabled(Enum.HumanoidStateType.PlatformStand, false)
+            end
+        end)
+    end
+
+    if State.AntiKnockbackEnabled then
+        for _, desc in ipairs(char:GetDescendants()) do
+            if desc:IsA("BodyVelocity") or desc:IsA("BodyThrust") or desc:IsA("LinearVelocity") or desc:IsA("VectorForce") then
+                pcall(function()
+                    desc:Destroy()
+                end)
+            elseif desc:IsA("BasePart") then
+                pcall(function()
+                    local vel = desc.AssemblyLinearVelocity
+                    if vel.Magnitude > 85 then
+                        desc.AssemblyLinearVelocity = vel.Unit * 16
+                    end
+                    desc.AssemblyAngularVelocity = Vector3.zero
+                end)
+            end
+        end
+    end
+end
+
+local function setCharacterCollision(char: Model, enabled: boolean)
+    for _, desc in ipairs(char:GetDescendants()) do
+        if desc:IsA("BasePart") and desc.Name ~= "HumanoidRootPart" then
+            pcall(function()
+                desc.CanCollide = enabled
+            end)
+        end
+    end
+end
+
+-- UI: Draggable PUFF Bubble + Single "STEAL" Toggle Button
+local guiParent = getGuiParent()
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "PuffHubStealOnlyGui"
 screenGui.ResetOnSpawn = false
@@ -281,10 +215,9 @@ statusLabel.TextColor3 = Color3.fromRGB(214, 234, 255)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 statusLabel.Font = Enum.Font.GothamMedium
 statusLabel.TextSize = 12
-statusLabel.Text = "Rarest: None | Action: IDLE"
+statusLabel.Text = "Rarest: None | GOD+AKB ON"
 statusLabel.Parent = panelFrame
 
--- ONLY Toggle Button on the UI: "STEAL"
 local stealToggleBtn = Instance.new("TextButton")
 stealToggleBtn.Name = "StealToggleButton"
 stealToggleBtn.Size = UDim2.new(1, -24, 0, 58)
@@ -308,7 +241,7 @@ stealStroke.Thickness = 1.8
 stealStroke.Parent = stealToggleBtn
 
 local rarestSummary = "None"
-local actionSummary = "IDLE"
+local actionSummary = "GOD+AKB ON"
 
 local function refreshGui()
     panelFrame.Visible = State.MenuOpen
@@ -322,7 +255,7 @@ local function refreshGui()
     bubbleStroke.Color = if State.StealEnabled
         then Color3.fromRGB(72, 232, 140)
         else Color3.fromRGB(96, 188, 255)
-    statusLabel.Text = string.format("Rarest: %s\nAction: %s", rarestSummary, actionSummary)
+    statusLabel.Text = string.format("Rarest: %s | %s", rarestSummary, actionSummary)
 end
 
 local function setMenuOpen(open: boolean)
@@ -336,7 +269,7 @@ end)
 
 stealToggleBtn.MouseButton1Click:Connect(function()
     State.StealEnabled = not State.StealEnabled
-    actionSummary = if State.StealEnabled then "SCANNING" else "IDLE"
+    actionSummary = if State.StealEnabled then "SCANNING" else "GOD+AKB ON"
     refreshGui()
 end)
 
@@ -408,7 +341,7 @@ refreshGui()
 type EggCandidate = {
     Name: string,
     RarityName: string,
-    RarityScore: number,
+    RankScore: number,
     Position: Vector3,
     TargetInst: Instance?,
     Prompt: ProximityPrompt?,
@@ -439,132 +372,99 @@ local function matchRarityFromText(text: string): (number, string?)
     return 0, nil
 end
 
-local function collectAncestorText(inst: Instance?): string
-    local parts: { string } = {}
-    local cur = inst
-    local depth = 0
-    while cur ~= nil and cur ~= Workspace and depth < 5 do
-        depth += 1
-        table.insert(parts, cur.Name)
-        for _, attrName in ipairs({ "Rarity", "Tier", "EggRarity", "Type", "Name" }) do
-            local v = cur:GetAttribute(attrName)
-            if typeof(v) == "string" then
-                table.insert(parts, v)
+local function inspectEggNode(inst: Instance, myPos: Vector3): EggCandidate?
+    local pos: Vector3? = nil
+    local prompt: ProximityPrompt? = nil
+    local clickDet: ClickDetector? = nil
+    local labelText = inst.Name
+
+    if inst:IsA("ProximityPrompt") then
+        if not inst.Enabled then
+            return nil
+        end
+        prompt = inst
+        labelText = if inst.ObjectText ~= ""
+            then inst.ObjectText
+            elseif inst.ActionText ~= "" then inst.ActionText
+            else inst.Name
+        local p = inst.Parent
+        if p ~= nil then
+            if p:IsA("BasePart") then
+                pos = p.Position
+                clickDet = p:FindFirstChildOfClass("ClickDetector")
+            elseif p:IsA("Model") then
+                pos = if p.PrimaryPart ~= nil then p.PrimaryPart.Position else p:GetPivot().Position
+                clickDet = p:FindFirstChildOfClass("ClickDetector")
             end
         end
-        for _, child in ipairs(cur:GetChildren()) do
-            if child:IsA("StringValue") then
-                table.insert(parts, child.Name .. " " .. child.Value)
-            elseif child:IsA("TextLabel") or child:IsA("TextButton") then
-                table.insert(parts, child.Text)
-            end
-        end
-        cur = cur.Parent
+    elseif inst:IsA("BasePart") then
+        pos = inst.Position
+        prompt = inst:FindFirstChildOfClass("ProximityPrompt")
+        clickDet = inst:FindFirstChildOfClass("ClickDetector")
+    elseif inst:IsA("Model") then
+        pos = if inst.PrimaryPart ~= nil then inst.PrimaryPart.Position else inst:GetPivot().Position
+        prompt = inst:FindFirstChildOfClass("ProximityPrompt")
+        clickDet = inst:FindFirstChildOfClass("ClickDetector")
     end
-    return table.concat(parts, " ")
-end
 
-local function resolveInstancePosition(inst: Instance?): Vector3?
-    if inst == nil then
+    if pos == nil then
         return nil
     end
-    if inst:IsA("BasePart") then
-        return inst.Position
-    end
-    if inst:IsA("Model") then
-        if inst.PrimaryPart ~= nil then
-            return inst.PrimaryPart.Position
-        end
-        local ok, cf = pcall(function()
-            return inst:GetPivot()
-        end)
-        if ok then
-            return cf.Position
-        end
-    end
-    local parent = inst.Parent
-    if parent ~= nil then
-        if parent:IsA("BasePart") then
-            return parent.Position
-        end
-        if parent:IsA("Model") and parent.PrimaryPart ~= nil then
-            return parent.PrimaryPart.Position
-        end
-    end
-    return nil
-end
 
-local function findNearestClickDetector(inst: Instance?): ClickDetector?
-    if inst == nil then
+    local combined = labelText .. " " .. (if inst.Parent ~= nil then inst.Parent.Name else "")
+    for _, attrName in ipairs({ "Rarity", "Tier", "EggRarity", "Type" }) do
+        local a = inst:GetAttribute(attrName)
+        if typeof(a) == "string" then
+            combined ..= " " .. a
+        end
+    end
+
+    local score, rName = matchRarityFromText(combined)
+    local hasEgg = string.find(string.lower(combined), "egg", 1, true) ~= nil
+    if rName == nil and not hasEgg then
         return nil
     end
-    local cd = inst:FindFirstChildOfClass("ClickDetector")
-    if cd ~= nil then
-        return cd
-    end
-    local parent = inst.Parent
-    if parent ~= nil then
-        return parent:FindFirstChildOfClass("ClickDetector")
-    end
-    return nil
+
+    local finalScore = if score > 0 then score else 100
+    local dist = (pos - myPos).Magnitude
+    return {
+        Name = labelText,
+        RarityName = rName or "EGG",
+        RankScore = finalScore * 10000.0 - dist,
+        Position = pos,
+        TargetInst = inst,
+        Prompt = prompt,
+        ClickDet = clickDet,
+    }
 end
 
 local function scanRarestEgg(myPos: Vector3): EggCandidate?
     local best: EggCandidate? = nil
     local bestRank = -math.huge
-    local scanned = 0
+    local budget = 0
 
-    for _, desc in ipairs(Workspace:GetDescendants()) do
-        scanned += 1
-        if scanned > 12000 then
+    for _, child in ipairs(Workspace:GetChildren()) do
+        budget += 1
+        if budget > 2200 then
             break
         end
 
-        if desc:IsA("ProximityPrompt") and desc.Enabled then
-            local pos = resolveInstancePosition(desc.Parent)
-            if pos ~= nil then
-                local ctx = desc.ObjectText .. " " .. desc.ActionText .. " " .. collectAncestorText(desc.Parent)
-                local score, rName = matchRarityFromText(ctx)
-                if rName ~= nil or string.find(string.lower(ctx), "egg", 1, true) ~= nil then
-                    local finalScore = if score > 0 then score else 100
-                    local dist = (pos - myPos).Magnitude
-                    local rank = finalScore * 10000.0 - dist
-                    if rank > bestRank then
-                        bestRank = rank
-                        best = {
-                            Name = if desc.ObjectText ~= "" then desc.ObjectText elseif desc.Parent ~= nil then desc.Parent.Name else "Egg",
-                            RarityName = rName or "EGG",
-                            RarityScore = finalScore,
-                            Position = pos,
-                            TargetInst = desc.Parent,
-                            Prompt = desc,
-                            ClickDet = findNearestClickDetector(desc.Parent),
-                        }
-                    end
+        local c1 = inspectEggNode(child, myPos)
+        if c1 ~= nil and c1.RankScore > bestRank then
+            bestRank = c1.RankScore
+            best = c1
+        end
+
+        if child:IsA("Model") or child:IsA("Folder") then
+            for _, sub in ipairs(child:GetChildren()) do
+                budget += 1
+                if budget > 2200 then
+                    break
                 end
-            end
-        elseif desc:IsA("BasePart") or desc:IsA("Model") then
-            local ctx = collectAncestorText(desc)
-            local score, rName = matchRarityFromText(ctx)
-            local hasEggWord = string.find(string.lower(ctx), "egg", 1, true) ~= nil
-            if rName ~= nil or hasEggWord then
-                local pos = resolveInstancePosition(desc)
-                if pos ~= nil then
-                    local finalScore = if score > 0 then score else 100
-                    local dist = (pos - myPos).Magnitude
-                    local rank = finalScore * 10000.0 - dist
-                    if rank > bestRank then
-                        bestRank = rank
-                        best = {
-                            Name = desc.Name,
-                            RarityName = rName or "EGG",
-                            RarityScore = finalScore,
-                            Position = pos,
-                            TargetInst = desc,
-                            Prompt = desc:FindFirstChildOfClass("ProximityPrompt"),
-                            ClickDet = findNearestClickDetector(desc),
-                        }
-                    end
+                local c2 = inspectEggNode(sub, myPos)
+                if c2 ~= nil and c2.RankScore > bestRank then
+                    bestRank = c2.RankScore
+                    best = c2
                 end
             end
         end
@@ -573,46 +473,37 @@ local function scanRarestEgg(myPos: Vector3): EggCandidate?
     return best
 end
 
-local function teleportToCFrame(char: Model, targetCf: CFrame)
-    local pivoted = pcall(function()
-        char:PivotTo(targetCf)
-    end)
-    if not pivoted then
-        local root = char:FindFirstChild("HumanoidRootPart")
-        if root ~= nil and root:IsA("BasePart") then
-            root.CFrame = targetCf
-        end
+local function computeSafeTeleportCFrame(targetPos: Vector3, char: Model): CFrame
+    local safePos = targetPos + Vector3.new(0, 4.2, 0)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { char }
+    params.IgnoreWater = true
+
+    local hit = Workspace:Raycast(targetPos + Vector3.new(0, 0.5, 0), Vector3.new(0, 4.5, 0), params)
+    if hit ~= nil then
+        safePos = hit.Position - Vector3.new(0, 1.5, 0)
     end
+    return CFrame.new(safePos)
 end
 
-local function fireTouchIfPossible(char: Model, targetInst: Instance?)
-    local root = char:FindFirstChild("HumanoidRootPart")
-    if root == nil or not root:IsA("BasePart") or targetInst == nil then
-        return
-    end
-    local touchFn: any = if typeof(firetouchinterest) == "function" then firetouchinterest else nil
-    if touchFn == nil then
-        return
-    end
-    local part: BasePart? = nil
-    if targetInst:IsA("BasePart") then
-        part = targetInst
-    elseif targetInst:IsA("Model") then
-        part = targetInst.PrimaryPart or targetInst:FindFirstChildWhichIsA("BasePart")
-    end
-    if part ~= nil then
-        pcall(function()
-            touchFn(root, part, 0)
-            task.wait(0.03)
-            touchFn(root, part, 1)
-        end)
+local function teleportSafe(char: Model, cf: CFrame)
+    setCharacterCollision(char, false)
+    local ok = pcall(function()
+        char:PivotTo(cf)
+    end)
+    if not ok then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root ~= nil and root:IsA("BasePart") then
+            root.CFrame = cf
+        end
     end
 end
 
 local function executeStealOnTarget(char: Model, target: EggCandidate)
     if target.Prompt ~= nil then
         pcall(function()
-            target.Prompt.MaxActivationDistance = math.max(target.Prompt.MaxActivationDistance, 32)
+            target.Prompt.MaxActivationDistance = math.max(target.Prompt.MaxActivationDistance, 36)
             target.Prompt.HoldDuration = 0
         end)
         local firePromptFn: any = if typeof(fireproximityprompt) == "function" then fireproximityprompt else nil
@@ -623,7 +514,7 @@ local function executeStealOnTarget(char: Model, target: EggCandidate)
         end
         pcall(function()
             target.Prompt:InputHoldBegin()
-            task.wait(0.08)
+            task.wait(0.06)
             target.Prompt:InputHoldEnd()
         end)
     end
@@ -637,28 +528,67 @@ local function executeStealOnTarget(char: Model, target: EggCandidate)
         end
     end
 
-    fireTouchIfPossible(char, target.TargetInst)
+    local touchFn: any = if typeof(firetouchinterest) == "function" then firetouchinterest else nil
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if touchFn ~= nil and root ~= nil and root:IsA("BasePart") and target.TargetInst ~= nil then
+        local part: BasePart? = if target.TargetInst:IsA("BasePart")
+            then target.TargetInst
+            elseif target.TargetInst:IsA("Model")
+                then (target.TargetInst.PrimaryPart or target.TargetInst:FindFirstChildWhichIsA("BasePart"))
+            else nil
+        if part ~= nil then
+            pcall(function()
+                touchFn(root, part, 0)
+                task.wait(0.02)
+                touchFn(root, part, 1)
+            end)
+        end
+    end
 end
 
-local running = true
+if localPlayer.Character ~= nil then
+    applyCharacterProtection(localPlayer.Character)
+end
+local charAddedConn = localPlayer.CharacterAdded:Connect(function(newChar: Model)
+    applyCharacterProtection(newChar)
+end)
+
 local keyConn = UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
     if not gameProcessed and input.KeyCode == State.MenuToggleKey then
         setMenuOpen(not State.MenuOpen)
     end
 end)
 
+local running = true
 envTable.PuffHubEggUnload = function()
     running = false
-    destroyLoader()
+    if charAddedConn.Connected then
+        charAddedConn:Disconnect()
+    end
     if keyConn.Connected then
         keyConn:Disconnect()
+    end
+    local char = localPlayer.Character
+    if char ~= nil then
+        setCharacterCollision(char, true)
     end
     pcall(function()
         screenGui:Destroy()
     end)
 end
 
--- Main Rarest Egg Scan -> Teleport -> Steal -> Teleport Back Loop
+-- Light protection heartbeat (throttled to avoid lag)
+task.spawn(function()
+    while running do
+        local char = localPlayer.Character
+        if char ~= nil then
+            applyCharacterProtection(char)
+        end
+        task.wait(0.15)
+    end
+end)
+
+-- Main Rarest Egg Scan -> Wall-Safe Teleport -> Steal -> Return Loop
 task.spawn(function()
     while running do
         local char = localPlayer.Character
@@ -671,37 +601,37 @@ task.spawn(function()
                 else "None"
 
             if State.StealEnabled and rarest ~= nil then
-                actionSummary = "TELEPORTING"
+                actionSummary = "STEALING"
                 refreshGui()
 
                 local returnCf = root.CFrame
-                teleportToCFrame(char, CFrame.new(rarest.Position + Vector3.new(0, 2.2, 0)))
-                task.wait(0.08)
+                local stealCf = computeSafeTeleportCFrame(rarest.Position, char)
 
-                actionSummary = "STEALING"
-                refreshGui()
+                teleportSafe(char, stealCf)
+                task.wait(0.06)
                 executeStealOnTarget(char, rarest)
                 task.wait(State.GrabHoldWaitSec)
 
-                actionSummary = "RETURNING"
-                refreshGui()
                 if char.Parent ~= nil then
-                    teleportToCFrame(char, returnCf)
+                    teleportSafe(char, returnCf)
+                    task.wait(0.04)
+                    setCharacterCollision(char, true)
                 end
 
                 actionSummary = "READY"
                 refreshGui()
                 task.wait(State.CycleDelaySec)
             else
-                actionSummary = if State.StealEnabled then "NO EGG FOUND" else "IDLE"
+                setCharacterCollision(char, true)
+                actionSummary = if State.StealEnabled then "NO EGG" else "GOD+AKB ON"
                 refreshGui()
-                task.wait(0.25)
+                task.wait(0.50)
             end
         else
             rarestSummary = "None"
-            actionSummary = "WAITING CHAR"
+            actionSummary = "WAITING"
             refreshGui()
-            task.wait(0.25)
+            task.wait(0.35)
         end
     end
 end)
